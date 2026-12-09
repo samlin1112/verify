@@ -1,12 +1,672 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>驗證完成</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b1020">
+<meta name="description" content="Vector Drift 帳號驗證結果：完成電子郵件驗證後回到遊戲登入。">
+<title>帳號驗證 · Vector Drift</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%230b1020' stroke='%235adcf0' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%23ffc36b' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23e1e8f8'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #10162a;
+    --edge: #283456;
+    --text: #e1e8f8;
+    --dim: #828eaf;
+    --faint: #505c7d;
+    --accent: #5adcf0;
+    --gold: #ffc36b;
+    --success: #6ee696;
+    --danger: #f05a64;
+    --warning: #ffbe5a;
+    --sans: "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Hiragino Sans", "Yu Gothic",
+            "Malgun Gothic", "Noto Sans CJK TC", "Noto Sans", system-ui, -apple-system, sans-serif;
+    --mono: "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, "Noto Sans Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { min-height: 100%; }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    background:
+      radial-gradient(1100px 700px at 50% -10%, rgba(30, 58, 120, .35), transparent 60%),
+      radial-gradient(900px 600px at 85% 110%, rgba(120, 70, 20, .12), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection { background: rgba(90, 220, 240, .28); }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  /* --- fixed background layers ------------------------------------------ */
+  #stars, .grid, .field {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  #stars { overflow: hidden; }
+  #stars i {
+    position: absolute;
+    border-radius: 50%;
+    background: #cfd9f2;
+    opacity: var(--o, .6);
+    animation: twinkle 7s ease-in-out infinite;
+  }
+  #stars i.gold { background: #ffd58a; }
+  @keyframes twinkle {
+    0%, 100% { opacity: calc(var(--o, .6) * .35); }
+    50%      { opacity: var(--o, .6); }
+  }
+
+  .grid {
+    background-image:
+      linear-gradient(rgba(32, 44, 74, .28) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(32, 44, 74, .28) 1px, transparent 1px);
+    background-size: 48px 48px;
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 42%, #000 0%, transparent 75%);
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 42%, #000 0%, transparent 75%);
+  }
+
+  .field { width: 100%; height: 100%; }
+
+  /* --- top bar ----------------------------------------------------------- */
+  .topbar {
+    position: relative;
+    z-index: 1;
+    width: min(1120px, 100%);
+    margin: 0 auto;
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand svg { flex: none; display: block; }
+  .brand-name {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .22em;
+    white-space: nowrap;
+  }
+  .brand-name .gold { color: var(--gold); }
+
+  .langs { display: flex; gap: 6px; flex: none; }
+  .langs button {
+    appearance: none;
+    min-width: 38px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--edge);
+    background: rgba(16, 22, 42, .7);
+    color: var(--dim);
+    font: 600 12px/1 var(--sans);
+    cursor: pointer;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  .langs button:hover { color: var(--text); border-color: rgba(90, 220, 240, .45); }
+  .langs button[aria-pressed="true"] {
+    color: var(--accent);
+    border-color: rgba(90, 220, 240, .6);
+    background: rgba(90, 220, 240, .1);
+  }
+
+  /* --- card -------------------------------------------------------------- */
+  .stage {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: 20px 16px 40px;
+  }
+
+  .card {
+    position: relative;
+    width: min(560px, 100%);
+    padding: 34px 38px 28px;
+    text-align: center;
+    background: linear-gradient(180deg, rgba(16, 22, 42, .94), rgba(12, 17, 33, .94));
+    border: 1px solid var(--edge);
+    border-radius: 14px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .5), 0 0 80px rgba(90, 220, 240, .05);
+    backdrop-filter: blur(4px);
+    animation: rise .6s cubic-bezier(.2, .7, .3, 1) both;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: -1px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, rgba(90, 220, 240, .8), rgba(255, 195, 107, .8), transparent);
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+
+  .badge {
+    --tone: 90, 220, 240;
+    position: relative;
+    width: 76px;
+    height: 76px;
+    margin: 6px auto 20px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: rgb(var(--tone));
+    border: 1px solid rgba(var(--tone), .45);
+    background: radial-gradient(circle at 50% 38%, rgba(var(--tone), .18), rgba(var(--tone), .04) 60%, transparent 72%);
+    box-shadow: 0 0 34px rgba(var(--tone), .16), inset 0 0 18px rgba(var(--tone), .08);
+    transition: color .25s, border-color .25s, box-shadow .25s;
+  }
+  .badge::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    border-radius: 50%;
+    border: 1px dashed rgba(var(--tone), .3);
+    animation: spin 26s linear infinite;
+  }
+  .badge::after {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    border-radius: 50%;
+    border-top: 1px solid rgba(var(--tone), .55);
+    animation: spin 8s linear infinite reverse;
+  }
+  .badge svg { width: 30px; height: 30px; display: block; }
+  .badge.is-success { --tone: 110, 230, 150; }
+  .badge.is-error   { --tone: 240, 90, 100; }
+  .badge.is-info    { --tone: 90, 220, 240; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .eyebrow {
+    margin: 0 0 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .24em;
+    text-indent: .24em;
+    color: var(--dim);
+  }
+
+  h1 {
+    margin: 0 0 14px;
+    font-size: clamp(24px, 4vw, 30px);
+    line-height: 1.3;
+    letter-spacing: .02em;
+    font-weight: 700;
+  }
+
+  .lede {
+    margin: 0 auto;
+    max-width: 44ch;
+    color: #a9b4d2;
+    font-size: 15px;
+    line-height: 1.9;
+  }
+
+  .recovery {
+    margin: 18px 0 0;
+    padding: 10px 14px;
+    text-align: left;
+    border-left: 2px solid var(--warning);
+    border-radius: 0 8px 8px 0;
+    background: rgba(255, 190, 90, .07);
+    color: #e8d4ae;
+    font-size: 13px;
+    line-height: 1.75;
+  }
+
+  .raw { margin: 14px auto 0; font-size: 12px; color: var(--dim); text-align: left; }
+  .raw summary { display: block; text-align: center; cursor: pointer; color: var(--faint); }
+  .raw summary:hover { color: var(--dim); }
+  .raw code {
+    display: block;
+    margin-top: 8px;
+    padding: 10px 12px;
+    background: rgba(0, 0, 0, .25);
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: #9fb0d0;
+    word-break: break-word;
+  }
+
+  .next { margin-top: 30px; text-align: left; }
+  .next h2 {
+    margin: 0 0 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+  .steps {
+    list-style: none;
+    margin: 0;
+    padding: 16px 18px;
+    display: grid;
+    gap: 12px;
+    background: rgba(11, 16, 32, .55);
+    border: 1px solid rgba(40, 52, 86, .8);
+    border-radius: 10px;
+  }
+  .steps li {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    color: #a9b4d2;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .steps .num {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid rgba(90, 220, 240, .3);
+    background: rgba(90, 220, 240, .08);
+    color: var(--accent);
+    font: 600 11px/1 var(--mono);
+  }
+  .steps li:last-child .num {
+    border-color: rgba(255, 195, 107, .35);
+    background: rgba(255, 195, 107, .08);
+    color: var(--gold);
+  }
+
+  .close-note {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    margin: 20px 0 0;
+    color: var(--faint);
+    font-size: 12px;
+  }
+  .close-note svg { width: 14px; height: 14px; flex: none; }
+
+  /* --- footer ------------------------------------------------------------ */
+  .footer {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 16px 24px 26px;
+    color: var(--faint);
+    font-size: 12px;
+    letter-spacing: .04em;
+    text-align: center;
+  }
+  .footer strong { color: var(--dim); font-weight: 700; letter-spacing: .2em; font-size: 11px; }
+  .footer .dot { color: rgba(80, 92, 125, .6); }
+
+  [hidden] { display: none !important; }
+
+  @media (max-width: 520px) {
+    .topbar { padding: 14px 16px; }
+    .stage { padding: 12px 12px 28px; }
+    .card { padding: 28px 20px 24px; }
+    .brand-name { font-size: 12px; letter-spacing: .16em; }
+    .langs button { min-width: 34px; padding: 5px 8px; }
+    .badge { width: 66px; height: 66px; }
+    .steps { padding: 14px; }
+    .footer { padding-bottom: 20px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+</style>
 </head>
 <body>
-  <h1>請檢查驗證結果</h1>
-  <p>若這個頁面是在點擊 Supabase 驗證信後開啟，請返回原本的網站或 App 登入。</p>
+
+<div id="stars" aria-hidden="true"></div>
+<div class="grid" aria-hidden="true"></div>
+
+<svg class="field" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice"
+     aria-hidden="true" focusable="false">
+  <defs>
+    <path id="fa" d="M0 0H26M19-4.5L26 0L19 4.5" fill="none"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  </defs>
+  <g stroke="#5adcf0" stroke-width="1.4" opacity=".13">
+    <use href="#fa" transform="translate(130 450) rotate(270)"/>
+    <use href="#fa" transform="translate(300 170) rotate(-57)"/>
+    <use href="#fa" transform="translate(720 120) rotate(0)"/>
+    <use href="#fa" transform="translate(1150 170) rotate(57)"/>
+    <use href="#fa" transform="translate(1310 450) rotate(90)"/>
+    <use href="#fa" transform="translate(1140 740) rotate(123)"/>
+    <use href="#fa" transform="translate(720 780) rotate(180)"/>
+    <use href="#fa" transform="translate(300 740) rotate(-123)"/>
+  </g>
+  <g stroke="#ffc36b" stroke-width="1.4" opacity=".1">
+    <use href="#fa" transform="translate(1250 310) rotate(76)"/>
+    <use href="#fa" transform="translate(1235 625) rotate(108)"/>
+  </g>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true" focusable="false">
+      <path d="M20 4.5c4.9 3.8 7.4 8.7 7.4 14.3 0 2.4-.5 4.6-1.4 6.7H14c-.9-2.1-1.4-4.3-1.4-6.7 0-5.6 2.5-10.5 7.4-14.3Z"
+            fill="#e8635a" stroke="#0e1226" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="20" cy="17" r="3.6" fill="#9fe4ff" stroke="#0e1226" stroke-width="1.4"/>
+      <path d="M14.2 25.5 8.5 32.5 15 30.8Z" fill="#ffc36b" stroke="#0e1226" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M25.8 25.5 31.5 32.5 25 30.8Z" fill="#ffc36b" stroke="#0e1226" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M17 27.5h6L20 35Z" fill="#ffb347" stroke="#0e1226" stroke-width="1.4" stroke-linejoin="round"/>
+    </svg>
+    <span class="brand-name">VECTOR <span class="gold">DRIFT</span></span>
+  </div>
+
+  <nav class="langs" id="langs" aria-label="Language">
+    <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+    <button type="button" data-lang="zh-TW" lang="zh-Hant" aria-label="繁體中文">繁</button>
+    <button type="button" data-lang="ja" lang="ja" aria-label="日本語">日</button>
+    <button type="button" data-lang="ko" lang="ko" aria-label="한국어">한</button>
+  </nav>
+</header>
+
+<main class="stage">
+  <article class="card">
+    <div class="badge is-info" id="badge" aria-hidden="true"></div>
+
+    <p class="eyebrow" data-i18n="eyebrow">帳號驗證</p>
+    <div aria-live="polite">
+      <h1 id="title">請檢查驗證結果</h1>
+      <p class="lede" id="message">若這個頁面是在點擊驗證信後開啟，結果會顯示在這裡；否則請回到 Vector Drift 登入。</p>
+    </div>
+
+    <p class="recovery" id="recovery" data-i18n="recovery_note" hidden></p>
+
+    <details class="raw" id="raw" hidden>
+      <summary data-i18n="details">技術細節</summary>
+      <code id="raw-text"></code>
+    </details>
+
+    <section class="next">
+      <h2 data-i18n="steps_title">接下來</h2>
+      <ol class="steps">
+        <li><span class="num" aria-hidden="true">1</span><span data-i18n="step1">開啟 Vector Drift</span></li>
+        <li><span class="num" aria-hidden="true">2</span><span data-i18n="step2">在登入畫面輸入你的電子郵件與密碼</span></li>
+        <li><span class="num" aria-hidden="true">3</span><span data-i18n="step3">登入後，雲端進度會自動同步</span></li>
+      </ol>
+    </section>
+
+    <p class="close-note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 12.5l2.2 2.2L15.5 10"/><circle cx="12" cy="12" r="9"/>
+      </svg>
+      <span data-i18n="close_note">這個頁面可以安全地關閉。</span>
+    </p>
+
+    <noscript>
+      <p class="recovery">需要 JavaScript 才能顯示驗證結果。若你已點擊驗證信，請直接回到 Vector Drift 登入。<br>
+      JavaScript is required to show the verification result. If you already clicked the verification email, just return to Vector Drift and sign in.</p>
+    </noscript>
+  </article>
+</main>
+
+<footer class="footer">
+  <strong>VECTOR DRIFT</strong>
+  <span class="dot" aria-hidden="true">·</span>
+  <span data-i18n="footer_tagline">寫下力場，引導星艦返航。</span>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var STRINGS = {
+    en: {
+      eyebrow: "ACCOUNT VERIFICATION",
+      info_title: "Check your verification",
+      info_msg: "If you opened this page from a verification email, the result appears here. Otherwise, return to Vector Drift and sign in.",
+      success_title: "Email verified",
+      success_msg: "Your email address is confirmed. Head back to Vector Drift and sign in with the same email and password.",
+      error_title: "Verification failed",
+      error_msg: "This verification link is invalid or has expired. Return to the game and sign in, or request a new verification email.",
+      steps_title: "Next steps",
+      step1: "Open Vector Drift",
+      step2: "Sign in with your email and password",
+      step3: "Your cloud progress syncs after sign-in",
+      recovery_note: "This is a password recovery link: finish resetting your password, then sign in with the new one.",
+      details: "Technical details",
+      close_note: "You can safely close this page.",
+      footer_tagline: "Write the field. Guide the ship home."
+    },
+    "zh-TW": {
+      eyebrow: "帳號驗證",
+      info_title: "請檢查驗證結果",
+      info_msg: "若這個頁面是在點擊驗證信後開啟，結果會顯示在這裡；否則請回到 Vector Drift 登入。",
+      success_title: "驗證成功",
+      success_msg: "你的電子郵件已完成驗證。回到 Vector Drift，用同一組電子郵件與密碼登入即可。",
+      error_title: "驗證失敗",
+      error_msg: "這個驗證連結無效或已過期。請回到遊戲重新登入，或重新寄送驗證信再試一次。",
+      steps_title: "接下來",
+      step1: "開啟 Vector Drift",
+      step2: "在登入畫面輸入你的電子郵件與密碼",
+      step3: "登入後，雲端進度會自動同步",
+      recovery_note: "這是密碼重設連結：請先完成密碼重設，再用新密碼登入。",
+      details: "技術細節",
+      close_note: "這個頁面可以安全地關閉。",
+      footer_tagline: "寫下力場，引導星艦返航。"
+    },
+    ja: {
+      eyebrow: "アカウント認証",
+      info_title: "認証結果をご確認ください",
+      info_msg: "認証メールからこのページを開いた場合、結果がここに表示されます。そうでない場合は Vector Drift に戻ってログインしてください。",
+      success_title: "認証が完了しました",
+      success_msg: "メールアドレスの認証が完了しました。Vector Drift に戻り、同じメールアドレスとパスワードでログインしてください。",
+      error_title: "認証できませんでした",
+      error_msg: "この認証リンクは無効か、有効期限が切れています。ゲームに戻ってログインするか、認証メールを再送信してください。",
+      steps_title: "次の手順",
+      step1: "Vector Drift を起動する",
+      step2: "ログイン画面でメールアドレスとパスワードを入力する",
+      step3: "ログインするとクラウドの進行状況が同期されます",
+      recovery_note: "これはパスワード再設定のリンクです。再設定を完了してから、新しいパスワードでログインしてください。",
+      details: "技術情報",
+      close_note: "このページは閉じても問題ありません。",
+      footer_tagline: "場を書き、船を故郷へ導け。"
+    },
+    ko: {
+      eyebrow: "계정 인증",
+      info_title: "인증 결과를 확인하세요",
+      info_msg: "인증 메일에서 이 페이지를 열었다면 결과가 여기에 표시됩니다. 그렇지 않다면 Vector Drift로 돌아가 로그인하세요.",
+      success_title: "인증 완료",
+      success_msg: "이메일 인증이 완료되었습니다. Vector Drift로 돌아가 같은 이메일과 비밀번호로 로그인하세요.",
+      error_title: "인증 실패",
+      error_msg: "이 인증 링크가 유효하지 않거나 만료되었습니다. 게임으로 돌아가 로그인하거나 인증 메일을 다시 요청하세요.",
+      steps_title: "다음 단계",
+      step1: "Vector Drift 실행",
+      step2: "로그인 화면에서 이메일과 비밀번호 입력",
+      step3: "로그인하면 클라우드 진행 상황이 동기화됩니다",
+      recovery_note: "비밀번호 재설정 링크입니다. 재설정을 마친 뒤 새 비밀번호로 로그인하세요.",
+      details: "기술 정보",
+      close_note: "이 페이지는 안전하게 닫아도 됩니다.",
+      footer_tagline: "장을 쓰고, 우주선을 고향으로 인도하세요."
+    }
+  };
+
+  var ICONS = {
+    success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg>',
+    error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.8" width="17.6" height="12.4" rx="2"/><path d="M4 7l8 5.4L20 7"/></svg>'
+  };
+
+  var lang = detectLang();
+  var redirect = readRedirect();
+
+  function t(key) {
+    var table = STRINGS[lang] || STRINGS.en;
+    return table[key] || STRINGS.en[key] || key;
+  }
+
+  function detectLang() {
+    try {
+      var saved = window.localStorage.getItem("vd-verify-lang");
+      if (saved && STRINGS[saved]) return saved;
+    } catch (e) { /* storage may be disabled */ }
+    var nav = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+    nav = String(nav).toLowerCase();
+    if (nav.indexOf("zh") === 0) return "zh-TW";
+    if (nav.indexOf("ja") === 0) return "ja";
+    if (nav.indexOf("ko") === 0) return "ko";
+    return "en";
+  }
+
+  function readRedirect() {
+    var query = new URLSearchParams(window.location.search);
+    var hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+
+    function get(key) {
+      var value = hash.get(key);
+      return value !== null ? value : query.get(key);
+    }
+
+    var errorCode = get("error_code") || "";
+    var error = get("error") || "";
+    var description = get("error_description") || "";
+    var type = get("type") || "";
+    var verified = Boolean(get("access_token") || get("code") || get("token_hash"));
+
+    var detail = [errorCode, error, description].filter(function (value, index, all) {
+      return value && all.indexOf(value) === index;
+    }).join(" · ");
+
+    var sensitive = ["access_token", "refresh_token", "code", "token_hash",
+                     "error", "error_code", "error_description"].some(function (key) {
+      return get(key) !== null;
+    });
+    if (sensitive) {
+      // Do not leave session tokens or error details in the address bar.
+      try { window.history.replaceState(null, "", window.location.pathname); } catch (e) { /* file:// may refuse */ }
+    }
+
+    return {
+      type: type,
+      detail: detail,
+      state: (errorCode || error) ? "error" : (verified ? "success" : "info")
+    };
+  }
+
+  function renderState() {
+    var state = redirect.state;
+    var badge = document.getElementById("badge");
+    badge.className = "badge is-" + state;
+    badge.innerHTML = ICONS[state];
+
+    document.getElementById("title").textContent = t(state + "_title");
+    document.getElementById("message").textContent = t(state + "_msg");
+
+    var recovery = document.getElementById("recovery");
+    recovery.hidden = !(redirect.type === "recovery" && state === "success");
+
+    var raw = document.getElementById("raw");
+    var rawText = document.getElementById("raw-text");
+    if (redirect.detail) {
+      raw.hidden = false;
+      rawText.textContent = redirect.detail;
+    } else {
+      raw.hidden = true;
+      rawText.textContent = "";
+    }
+
+    document.title = t(state + "_title") + " · Vector Drift";
+  }
+
+  function apply() {
+    document.documentElement.lang = lang === "zh-TW" ? "zh-Hant" : lang;
+    var nodes = document.querySelectorAll("[data-i18n]");
+    for (var i = 0; i < nodes.length; i += 1) {
+      nodes[i].textContent = t(nodes[i].getAttribute("data-i18n"));
+    }
+    var buttons = document.querySelectorAll("[data-lang]");
+    for (var j = 0; j < buttons.length; j += 1) {
+      buttons[j].setAttribute("aria-pressed",
+        buttons[j].getAttribute("data-lang") === lang ? "true" : "false");
+    }
+    renderState();
+  }
+
+  function makeStars() {
+    var host = document.getElementById("stars");
+    var fragment = document.createDocumentFragment();
+    var seed = 0x5eed1234;
+    function rand() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    for (var i = 0; i < 150; i += 1) {
+      var star = document.createElement("i");
+      var size = rand() < 0.82 ? 1 : 2;
+      if (i % 17 === 0) star.className = "gold";
+      star.style.left = (rand() * 100).toFixed(2) + "%";
+      star.style.top = (rand() * 100).toFixed(2) + "%";
+      star.style.width = star.style.height = size + "px";
+      star.style.setProperty("--o", (0.25 + rand() * 0.65).toFixed(2));
+      star.style.animationDelay = (-rand() * 8).toFixed(2) + "s";
+      star.style.animationDuration = (5 + rand() * 6).toFixed(2) + "s";
+      fragment.appendChild(star);
+    }
+    host.appendChild(fragment);
+  }
+
+  document.getElementById("langs").addEventListener("click", function (event) {
+    var button = event.target.closest("button[data-lang]");
+    if (!button) return;
+    var next = button.getAttribute("data-lang");
+    if (!STRINGS[next] || next === lang) return;
+    lang = next;
+    try { window.localStorage.setItem("vd-verify-lang", lang); } catch (e) { /* ignore */ }
+    apply();
+  });
+
+  // Supabase can also deliver the result as a fragment-only change.
+  window.addEventListener("hashchange", function () {
+    redirect = readRedirect();
+    renderState();
+  });
+
+  makeStars();
+  apply();
+})();
+</script>
 </body>
 </html>
